@@ -6,20 +6,20 @@
 // answer varies by several moves with the orientation and with whether the cube or its inverse is
 // solved. So for each scrambled cube this solver runs the core on 12 views of the cube — 6 whole-cube
 // rotations (rot.mjs) x {the cube, its inverse} — first for a quick solution from every view, then
-// probing every view again for a solution one move shorter than the best so far, round by round.
+// letting every view search on past its first shorter solution for a shorter one still.
 //
 // Everything is budgeted in search nodes, never the clock (the core counts nodes), in fixed orders
 // with fixed caps, so two executions of the entry write byte-identical outputs. Per cube the search
-// spends at most NODE_BUDGET nodes in total; measured on the practice set that is about a second of
-// one CPU per cube, far inside the set's 60-second wall even on a much slower machine.
+// spends at most NODE_BUDGET nodes in total; measured locally that is about 1.6 s of one CPU per cube
+// worst case, about 16 s for a set of ten including table building, inside the set's 60-second wall.
 
 import { Cube } from './cube.mjs';
 import { initTables, solve } from './twophase.mjs';
 import { ROTATIONS } from './rot.mjs';
 
-const NODE_BUDGET = 15_000_000; // per cube, across all views and rounds
-const STAGE1_NODES = 400_000; // per view: first solution of at most 22 moves
-const PROBE_NODES = 1_500_000; // per view per round: first solution strictly shorter than the best
+const NODE_BUDGET = 30_000_000; // per cube, across all views and stages
+const STAGE1_NODES = 200_000; // per view: first solution of at most 22 moves
+const IMPROVE_NODES = 2_500_000; // per view: keep searching past the first shorter solution
 const PERFECT = 15; // no solution of a drawn cube can score better than par+1 by much; stop early
 
 /** The inverse of a cubie cube (the cube that undoes it). */
@@ -71,22 +71,22 @@ export function solveCube(facelets) {
       if (!best || ms.length < best.length) best = ms;
     }
   }
-  // Stage 2: rounds of probing every view for one move shorter than the best so far.
-  while (best && best.length > PERFECT && spent < NODE_BUDGET) {
-    let improved = false;
+  // Stage 2: every view searches on past its first solution shorter than the best so far, the core
+  // tightening its own bound each time it finds one, until its node cap or the cube budget runs out.
+  if (best) {
     for (const v of vars) {
-      if (spent >= NODE_BUDGET) break;
-      const r = solve(v.cube, { maxLength: best.length - 1, nodes: PROBE_NODES, first: true });
+      if (spent >= NODE_BUDGET || best.length <= PERFECT) break;
+      const r = solve(v.cube, {
+        maxLength: best.length - 1,
+        nodes: Math.min(IMPROVE_NODES, NODE_BUDGET - spent),
+        first: false,
+      });
       spent += r.nodes;
       if (r.moves) {
         const ms = v.unmap(r.moves);
-        if (ms.length < best.length) {
-          best = ms;
-          improved = true;
-        }
+        if (ms.length < best.length) best = ms;
       }
     }
-    if (!improved) break;
   }
   return best;
 }

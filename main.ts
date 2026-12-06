@@ -1,4 +1,4 @@
-// Entry for make.fun's "Build the best Rubik's Cube solver" (rubiks-cube-solver-01-run-20261129).
+// Entry for make.fun's "Build the best Rubik's Cube solver" (rubiks-cube-solver-01-run-20261206).
 // Reads every instance's cube.txt under the input dir, solves it with solve.mjs (an ensemble of
 // two-phase searches over the cube's orientations; see that file), and writes the move string to
 // <output>/<id>/solution.txt. Outside the sandbox, MAKEFUN_INPUT_DIR / MAKEFUN_OUTPUT_DIR stand in
